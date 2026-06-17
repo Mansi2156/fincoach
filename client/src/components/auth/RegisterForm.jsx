@@ -1,48 +1,64 @@
-import React, { useState } from 'react';
+/**
+ * RegisterForm.jsx
+ * Connected to Redux — dispatches registerUser thunk.
+ * On success redirects to /login. No localStorage usage.
+ */
+import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
+import { useDispatch, useSelector } from 'react-redux';
 import Input from '../common/Input';
 import Button from '../common/Button';
 import { validateRegisterForm, hasErrors } from '../../utils/validators';
+import {
+  registerUser,
+  clearError,
+  selectAuthStatus,
+  selectAuthError,
+} from '../../store/auth/authSlice';
 
 const INITIAL_STATE = {
-  firstName: '',
-  lastName: '',
-  email: '',
-  password: '',
+  firstName:       '',
+  lastName:        '',
+  email:           '',
+  password:        '',
   confirmPassword: '',
 };
 
 const RegisterForm = () => {
-  const navigate = useNavigate();
+  const navigate  = useNavigate();
+  const dispatch  = useDispatch();
+  const status    = useSelector(selectAuthStatus);
+  const authError = useSelector(selectAuthError);
+
   const [fields, setFields] = useState(INITIAL_STATE);
   const [errors, setErrors] = useState({});
-  const [loading, setLoading] = useState(false);
-  const [serverError, setServerError] = useState('');
+
+  useEffect(() => {
+    dispatch(clearError());
+  }, [dispatch]);
+
+  const loading = status === 'loading';
 
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFields((prev) => ({ ...prev, [name]: value }));
     if (errors[name]) setErrors((prev) => ({ ...prev, [name]: '' }));
-    setServerError('');
+    if (authError) dispatch(clearError());
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
     const validationErrors = validateRegisterForm(fields);
     if (hasErrors(validationErrors)) {
       setErrors(validationErrors);
       return;
     }
-    setLoading(true);
-    try {
-      // TODO: replace with real auth API call
-      // await axiosInstance.post('/auth/register', fields);
-      await new Promise((r) => setTimeout(r, 800));
-      navigate('/login');
-    } catch (err) {
-      setServerError(err.response?.data?.message || 'Registration failed. Please try again.');
-    } finally {
-      setLoading(false);
+
+    const result = await dispatch(registerUser(fields));
+
+    if (registerUser.fulfilled.match(result)) {
+      navigate('/login', { replace: true });
     }
   };
 
@@ -53,7 +69,9 @@ const RegisterForm = () => {
         <p className="auth-form__subtitle">Start managing your finances in minutes</p>
       </div>
 
-      {serverError && <div className="auth-form__server-error">{serverError}</div>}
+      {authError && (
+        <div className="auth-form__server-error">{authError}</div>
+      )}
 
       <div className="auth-form__fields">
         <div className="auth-form__row">
@@ -115,7 +133,12 @@ const RegisterForm = () => {
         />
       </div>
 
-      <Button type="submit" variant="primary" loading={loading} className="auth-form__submit">
+      <Button
+        type="submit"
+        variant="primary"
+        loading={loading}
+        className="auth-form__submit"
+      >
         Create account
       </Button>
 
@@ -128,11 +151,11 @@ const RegisterForm = () => {
         </Link>
       </p>
 
-      {/* <p className="auth-form__legal">
+      <p className="auth-form__legal">
         By creating an account, you agree to our{' '}
         <a href="#" className="auth-form__legal-link">Terms</a> and{' '}
         <a href="#" className="auth-form__legal-link">Privacy Policy</a>.
-      </p> */}
+      </p>
     </form>
   );
 };
