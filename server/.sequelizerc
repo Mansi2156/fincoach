@@ -1,0 +1,23 @@
+'use strict';
+
+/**
+ * .sequelizerc
+ *
+ * Tells sequelize-cli exactly where to find each folder.
+ * Place this file at the server root (same level as package.json).
+ *
+ * With this file in place, ALL sequelize-cli commands work from
+ * the server root directory:
+ *
+ *   npx sequelize-cli db:migrate
+ *   npx sequelize-cli db:seed:all
+ *   npx sequelize-cli db:seed --seed 20260709000001-seed-fixed-expense-category.js
+ */
+const path = require('path');
+
+module.exports = {
+  'config':          path.resolve('config', 'config.json'),
+  'models-path':     path.resolve('models'),
+  'seeders-path':    path.resolve('seeders'),
+  'migrations-path': path.resolve('migrations'),
+};

@@ -1,87 +1,107 @@
 /**
  * AppRoutes.jsx
  *
- * Route protection is driven entirely by Redux auth state, not localStorage.
+ * Full routing + guard architecture:
  *
- * Flow on app load:
- *   1. main.jsx dispatches fetchProfile() before rendering.
- *   2. While in-flight, `initialized` is false → show full-page Loader.
- *   3. Once settled:
- *      - user != null  → authenticated
- *      - user == null  → unauthenticated
+ *  App start:
+ *    fetchProfile() dispatched in main.jsx
+ *    While in-flight → `initialized` false → Loader shown everywhere
  *
- * ProtectedRoute: authenticated users only → else redirect /login
- * PublicRoute:    unauthenticated users only → else redirect /dashboard
+ *  Once profile resolves:
+ *    Not auth       → /login, /register only
+ *    Authenticated  → SetupGate dispatches fetchSetup()
+ *      setup null   → loading → Loader
+ *      setup false  → /financial-setup
+ *      setup true   → /dashboard (or requested route)
  */
-import React from 'react';
+import React, { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { useSelector } from 'react-redux';
-import {
-  selectIsAuth,
-  selectInitialized,
-} from '../store/auth/authSlice';
-import Loader from '../components/common/Loader';
+import { useDispatch, useSelector } from 'react-redux';
 
-import Login     from '../pages/Auth/Login';
-import Register  from '../pages/Auth/Register';
-import Dashboard from '../pages/Dashboard/Dashboard';
+import { selectIsAuth, selectInitialized } from '../store/auth/authSlice';
+import { fetchSetup, selectSetupExists, selectSetupStatus } from '../store/setup/setupSlice';
 
-// ── Guards ────────────────────────────────────────────────────────────────────
+import Loader         from '../components/common/Loader';
+import Login          from '../pages/Auth/Login';
+import Register       from '../pages/Auth/Register';
+import FinancialSetup from '../pages/FinancialSetup';
+import Dashboard      from '../pages/Dashboard/Dashboard';
 
-const ProtectedRoute = ({ children }) => {
-  const initialized = useSelector(selectInitialized);
-  const isAuth      = useSelector(selectIsAuth);
+// Fetches setup once authenticated; shows loader until known
+const SetupGate = ({ children }) => {
+  const dispatch    = useDispatch();
+  const setupExists = useSelector(selectSetupExists);
+  const setupStatus = useSelector(selectSetupStatus);
 
-  if (!initialized) return <Loader fullPage />;
-  if (!isAuth)      return <Navigate to="/login" replace />;
+  useEffect(() => {
+    if (setupExists === null && setupStatus !== 'loading') {
+      dispatch(fetchSetup());
+    }
+  }, [dispatch, setupExists, setupStatus]);
+
+  if (setupExists === null || setupStatus === 'loading') return <Loader fullPage />;
   return children;
 };
 
+// Unauthenticated users only
 const PublicRoute = ({ children }) => {
   const initialized = useSelector(selectInitialized);
   const isAuth      = useSelector(selectIsAuth);
+  const setupExists = useSelector(selectSetupExists);
 
   if (!initialized) return <Loader fullPage />;
-  if (isAuth)       return <Navigate to="/dashboard" replace />;
+  if (isAuth) {
+    if (setupExists === false) return <Navigate to="/financial-setup" replace />;
+    return <Navigate to="/dashboard" replace />;
+  }
   return children;
 };
 
-// ── Routes ────────────────────────────────────────────────────────────────────
+// Authenticated + setup complete only
+const ProtectedRoute = ({ children }) => {
+  const initialized = useSelector(selectInitialized);
+  const isAuth      = useSelector(selectIsAuth);
+  const setupExists = useSelector(selectSetupExists);
+
+  if (!initialized) return <Loader fullPage />;
+  if (!isAuth)      return <Navigate to="/login" replace />;
+
+  return (
+    <SetupGate>
+      {setupExists === false
+        ? <Navigate to="/financial-setup" replace />
+        : children}
+    </SetupGate>
+  );
+};
+
+// Authenticated + setup NOT yet complete
+const SetupRoute = ({ children }) => {
+  const initialized = useSelector(selectInitialized);
+  const isAuth      = useSelector(selectIsAuth);
+  const setupExists = useSelector(selectSetupExists);
+
+  if (!initialized) return <Loader fullPage />;
+  if (!isAuth)      return <Navigate to="/login" replace />;
+
+  return (
+    <SetupGate>
+      {setupExists === true
+        ? <Navigate to="/dashboard" replace />
+        : children}
+    </SetupGate>
+  );
+};
 
 const AppRoutes = () => (
   <BrowserRouter>
     <Routes>
-      {/* Public */}
-      <Route
-        path="/login"
-        element={
-          <PublicRoute>
-            <Login />
-          </PublicRoute>
-        }
-      />
-      <Route
-        path="/register"
-        element={
-          <PublicRoute>
-            <Register />
-          </PublicRoute>
-        }
-      />
-
-      {/* Protected */}
-      <Route
-        path="/dashboard"
-        element={
-          <ProtectedRoute>
-            <Dashboard />
-          </ProtectedRoute>
-        }
-      />
-
-      {/* Fallbacks */}
-      <Route path="/"  element={<Navigate to="/dashboard" replace />} />
-      <Route path="*"  element={<Navigate to="/dashboard" replace />} />
+      <Route path="/login"           element={<PublicRoute><Login /></PublicRoute>} />
+      <Route path="/register"        element={<PublicRoute><Register /></PublicRoute>} />
+      <Route path="/financial-setup" element={<SetupRoute><FinancialSetup /></SetupRoute>} />
+      <Route path="/dashboard"       element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+      <Route path="/"                element={<Navigate to="/dashboard" replace />} />
+      <Route path="*"                element={<Navigate to="/dashboard" replace />} />
     </Routes>
   </BrowserRouter>
 );

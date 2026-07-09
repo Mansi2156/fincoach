@@ -1,15 +1,16 @@
 /**
  * store/index.js
  * Redux Toolkit store configuration.
- * Combine additional slice reducers here as the app grows.
  */
 import { configureStore } from '@reduxjs/toolkit';
-import authReducer from './auth/authSlice';
+import authReducer  from './auth/authSlice';
+import setupReducer from './setup/setupSlice';
 
 const store = configureStore({
   reducer: {
-    auth: authReducer,
-    // expenses: expensesReducer,   ← add future slices here
+    auth:  authReducer,
+    setup: setupReducer,
+    // expenses: expensesReducer,
     // budgets:  budgetsReducer,
     // goals:    goalsReducer,
   },

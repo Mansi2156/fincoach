@@ -7,13 +7,11 @@ import App from './App';
 import './index.css';
 
 /**
- * Dispatch fetchProfile() immediately on startup.
- * This hits GET /auth/profile with the HTTP-only cookie.
- * If a valid session exists the Redux user state is populated;
- * if not, the store stays { user: null, initialized: true }.
- *
- * AppRoutes uses `initialized` to show a full-page loader while
- * this request is in-flight, so there is never a flash-of-wrong-route.
+ * On startup:
+ *  1. fetchProfile() → populates Redux auth.user if a valid cookie exists.
+ *  2. AppRoutes then decides whether to fetchSetup() based on auth state.
+ *     (setup is fetched inside the SetupGate component, not here, so we
+ *      don't hit /api/setup when the user is unauthenticated.)
  */
 store.dispatch(fetchProfile());
 
